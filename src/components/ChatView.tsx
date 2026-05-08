@@ -169,7 +169,7 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
     }
   };
 
-  const sendFile = async (file: File, kind: "image" | "audio" | "file") => {
+  const sendFile = async (file: File, kind: "image" | "video" | "audio" | "file") => {
     if (!other?.public_key) return;
     setUploading(true);
     try {
