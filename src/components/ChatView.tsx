@@ -86,7 +86,14 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
       const { data } = await supabase.from("messages").select("*").eq("chat_id", chatId)
         .order("created_at", { ascending: true }).limit(200);
       const decrypted = await Promise.all((data ?? []).map((m) => decryptMsg(m as unknown as Msg, other.public_key!)));
-      if (mounted) setMessages(decrypted);
+      if (!mounted) return;
+      setMessages(decrypted);
+      const myMsgIds = decrypted.filter((m) => m.sender_id === me.id).map((m) => m.id);
+      if (myMsgIds.length) {
+        const { data: reads } = await supabase.from("message_reads")
+          .select("message_id").in("message_id", myMsgIds).eq("user_id", other.id);
+        if (mounted) setReadSet(new Set((reads ?? []).map((r) => r.message_id)));
+      }
     })();
 
     const ch = supabase
@@ -96,6 +103,13 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
           const m = payload.new as unknown as Msg;
           const dec = await decryptMsg(m, other.public_key!);
           setMessages((prev) => prev.find((x) => x.id === m.id) ? prev : [...prev, dec]);
+        })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" },
+        (payload) => {
+          const r = payload.new as { message_id: string; user_id: string };
+          if (r.user_id === other.id) {
+            setReadSet((prev) => { const n = new Set(prev); n.add(r.message_id); return n; });
+          }
         })
       .on("broadcast", { event: "typing" }, (p) => {
         if (p.payload?.userId && p.payload.userId !== me.id) {
@@ -115,7 +129,16 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
     broadcastChRef.current = ch;
 
     return () => { mounted = false; supabase.removeChannel(ch); };
-  }, [chatId, other?.public_key, me.id]);
+  }, [chatId, other?.public_key, other?.id, me.id]);
+
+  // Mark incoming messages as read
+  useEffect(() => {
+    const unread = messages.filter((m) => m.sender_id !== me.id);
+    if (!unread.length) return;
+    const rows = unread.map((m) => ({ message_id: m.id, user_id: me.id }));
+    supabase.from("message_reads").upsert(rows, { onConflict: "message_id,user_id", ignoreDuplicates: true }).then(() => {});
+  }, [messages, me.id]);
+
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
