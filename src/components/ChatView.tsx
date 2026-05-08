@@ -35,6 +35,7 @@ type Msg = {
 export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; onBack: () => void }) {
   const [other, setOther] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [readSet, setReadSet] = useState<Set<string>>(new Set()); // message ids the OTHER user has read
   const [text, setText] = useState("");
   const [typingFromOther, setTypingFromOther] = useState(false);
   const [presence, setPresence] = useState(false);
@@ -47,6 +48,7 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
   const recordedChunks = useRef<Blob[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const { startCall } = useCall();
 
   useEffect(() => {
