@@ -373,17 +373,37 @@ function AttachmentBubble({
   };
 
   useEffect(() => {
-    if (attachment.kind === "image" || attachment.kind === "audio") { void load(); }
+    if (attachment.kind === "image" || attachment.kind === "audio" || attachment.kind === "video") { void load(); }
   }, [msg.id]);
+
+  const downloadFile = async () => {
+    const u = url ?? (await load());
+    if (!u) return;
+    const a = document.createElement("a"); a.href = u; a.download = attachment.name; a.click();
+  };
 
   if (err) return <div className="text-xs italic opacity-70">⚠ {err}</div>;
 
   if (attachment.kind === "image") {
     return url ? (
-      <a href={url} target="_blank" rel="noreferrer" className="block">
+      <div className="relative group">
         <img src={url} alt={attachment.name} className="rounded-lg max-w-full max-h-72 object-cover" />
-      </a>
+        <Button size="icon" variant="secondary" className="absolute top-1 right-1 w-7 h-7 opacity-80" onClick={downloadFile} title="Download">
+          <Download className="w-3.5 h-3.5" />
+        </Button>
+      </div>
     ) : <div className="text-xs opacity-70">Decrypting image…</div>;
+  }
+
+  if (attachment.kind === "video") {
+    return url ? (
+      <div className="relative group">
+        <video src={url} controls className="rounded-lg max-w-full max-h-72" />
+        <Button size="icon" variant="secondary" className="absolute top-1 right-1 w-7 h-7 opacity-80" onClick={downloadFile} title="Download">
+          <Download className="w-3.5 h-3.5" />
+        </Button>
+      </div>
+    ) : <div className="text-xs opacity-70">Decrypting video…</div>;
   }
 
   if (attachment.kind === "audio") {
