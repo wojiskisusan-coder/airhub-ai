@@ -225,8 +225,10 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
   if (!other) return <div className="flex-1 grid place-items-center text-muted-foreground">Loading…</div>;
   const noKey = !other.public_key;
 
+  const theme = me.theme || "default";
+
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-gradient-to-b from-background to-secondary/20">
+    <div data-chat-theme={theme} className="flex-1 flex flex-col min-w-0 chat-surface">
       <header className="px-3 py-3 border-b border-border bg-card/70 backdrop-blur flex items-center gap-3">
         <Button size="icon" variant="ghost" className="md:hidden" onClick={onBack}><ArrowLeft className="w-5 h-5" /></Button>
         <Avatar className="w-10 h-10 ring-2 ring-primary/30">
@@ -255,17 +257,24 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
           const mine = m.sender_id === me.id;
           const prev = messages[i - 1];
           const grouped = prev && prev.sender_id === m.sender_id;
+          const seen = mine && readSet.has(m.id);
           return (
             <div key={m.id} className={`msg-enter flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[78%] px-3 py-2 rounded-2xl text-[15px] leading-snug shadow-sm
-                ${mine ? "bg-bubble-out text-bubble-out-foreground rounded-br-md" : "bg-bubble-in text-bubble-in-foreground rounded-bl-md border border-border/60"}
+              <div
+                style={{
+                  background: mine ? "var(--bubble-out)" : "var(--bubble-in)",
+                  color: mine ? "var(--bubble-out-foreground)" : "var(--bubble-in-foreground)",
+                }}
+                className={`max-w-[78%] px-3 py-2 rounded-2xl text-[15px] leading-snug shadow-sm
+                ${mine ? "rounded-br-md" : "rounded-bl-md border border-border/60"}
                 ${grouped ? "mt-0.5" : "mt-2"}
                 ${m.failed ? "italic opacity-70" : ""}`}>
                 {m.attachment ? (
                   <AttachmentBubble msg={m} attachment={m.attachment} mine={mine} me={me} senderKey={mine ? undefined : other.public_key!} />
                 ) : (m.text ?? "…")}
-                <div className={`text-[10px] mt-0.5 opacity-60 ${mine ? "text-right" : ""}`}>
-                  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                <div className={`text-[10px] mt-0.5 opacity-70 flex items-center gap-1 ${mine ? "justify-end" : ""}`}>
+                  <span>{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  {mine && (seen ? <CheckCheck className="w-3.5 h-3.5 read-tick" /> : <Check className="w-3.5 h-3.5 opacity-70" />)}
                 </div>
               </div>
             </div>
@@ -281,11 +290,16 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
       <form onSubmit={(e) => { e.preventDefault(); send(); }} className="p-3 border-t border-border bg-card/70 backdrop-blur flex items-center gap-2">
         <input ref={imageInputRef} type="file" accept="image/*" className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f, "image"); e.target.value = ""; }} />
+        <input ref={videoInputRef} type="file" accept="video/*" className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f, "video"); e.target.value = ""; }} />
         <input ref={fileInputRef} type="file" className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f, "file"); e.target.value = ""; }} />
 
         <Button type="button" size="icon" variant="ghost" disabled={noKey || uploading} onClick={() => imageInputRef.current?.click()} title="Send image">
           <ImageIcon className="w-5 h-5" />
+        </Button>
+        <Button type="button" size="icon" variant="ghost" disabled={noKey || uploading} onClick={() => videoInputRef.current?.click()} title="Send video">
+          <Film className="w-5 h-5" />
         </Button>
         <Button type="button" size="icon" variant="ghost" disabled={noKey || uploading} onClick={() => fileInputRef.current?.click()} title="Send file">
           <Paperclip className="w-5 h-5" />
@@ -305,7 +319,7 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
             onChange={(e) => handleType(e.target.value)}
             placeholder={noKey ? "Waiting for contact's key…" : "Type a message"}
             disabled={noKey}
-            className="rounded-full"
+            className="rounded-full bg-card/80"
           />
         )}
 
