@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { useCall } from "@/contexts/CallContext";
 
 type AttachmentMeta = {
-  kind: "image" | "audio" | "file";
+  kind: "image" | "video" | "audio" | "file";
   name: string;
   mime: string;
   size: number;
