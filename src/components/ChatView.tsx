@@ -4,7 +4,7 @@ import type { Profile } from "./AppShell";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Avatar, AvatarFallback } from "./ui/avatar";
-import { ArrowLeft, Send, Phone, Video, Lock, ShieldAlert, Paperclip, Mic, Square, Image as ImageIcon, FileIcon, Download, Play, Pause } from "lucide-react";
+import { ArrowLeft, Send, Phone, Video, Lock, ShieldAlert, Paperclip, Mic, Square, Image as ImageIcon, FileIcon, Download, Play, Pause, Check, CheckCheck, Film } from "lucide-react";
 import {
   encryptForRecipients, decryptFromSender, encryptBytesForRecipients, decryptBytes,
   type EncryptedPayload,
