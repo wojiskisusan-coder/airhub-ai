@@ -58,7 +58,7 @@ function Inner() {
               <Copy className="w-3 h-3" /> Copy my ID
             </button>
           </div>
-          <SettingsDialog me={me} trigger={<Button size="icon" variant="ghost" title="Settings"><Settings className="w-4 h-4" /></Button>} />
+          <SettingsDialog me={me} onUpdated={(u) => setMe((prev) => prev ? { ...prev, ...u } : prev)} trigger={<Button size="icon" variant="ghost" title="Settings"><Settings className="w-4 h-4" /></Button>} />
           <Button size="icon" variant="ghost" onClick={signOut} title="Sign out"><LogOut className="w-4 h-4" /></Button>
         </header>
 
