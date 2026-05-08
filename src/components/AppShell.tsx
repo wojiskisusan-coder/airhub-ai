@@ -18,6 +18,8 @@ export type Profile = {
   display_name: string;
   avatar_url: string | null;
   public_key: string | null;
+  theme?: string | null;
+  status?: string | null;
 };
 
 function Inner() {
