@@ -4,7 +4,7 @@ import type { Profile } from "./AppShell";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Avatar, AvatarFallback } from "./ui/avatar";
-import { ArrowLeft, Send, Phone, Video, Lock, ShieldAlert, Paperclip, Mic, Square, Image as ImageIcon, FileIcon, Download, Play, Pause } from "lucide-react";
+import { ArrowLeft, Send, Phone, Video, Lock, ShieldAlert, Paperclip, Mic, Square, Image as ImageIcon, FileIcon, Download, Play, Pause, Check, CheckCheck, Film } from "lucide-react";
 import {
   encryptForRecipients, decryptFromSender, encryptBytesForRecipients, decryptBytes,
   type EncryptedPayload,
@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { useCall } from "@/contexts/CallContext";
 
 type AttachmentMeta = {
-  kind: "image" | "audio" | "file";
+  kind: "image" | "video" | "audio" | "file";
   name: string;
   mime: string;
   size: number;
@@ -35,6 +35,7 @@ type Msg = {
 export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; onBack: () => void }) {
   const [other, setOther] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [readSet, setReadSet] = useState<Set<string>>(new Set()); // message ids the OTHER user has read
   const [text, setText] = useState("");
   const [typingFromOther, setTypingFromOther] = useState(false);
   const [presence, setPresence] = useState(false);
@@ -47,6 +48,7 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
   const recordedChunks = useRef<Blob[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const { startCall } = useCall();
 
   useEffect(() => {
@@ -84,7 +86,14 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
       const { data } = await supabase.from("messages").select("*").eq("chat_id", chatId)
         .order("created_at", { ascending: true }).limit(200);
       const decrypted = await Promise.all((data ?? []).map((m) => decryptMsg(m as unknown as Msg, other.public_key!)));
-      if (mounted) setMessages(decrypted);
+      if (!mounted) return;
+      setMessages(decrypted);
+      const myMsgIds = decrypted.filter((m) => m.sender_id === me.id).map((m) => m.id);
+      if (myMsgIds.length) {
+        const { data: reads } = await supabase.from("message_reads")
+          .select("message_id").in("message_id", myMsgIds).eq("user_id", other.id);
+        if (mounted) setReadSet(new Set((reads ?? []).map((r) => r.message_id)));
+      }
     })();
 
     const ch = supabase
@@ -94,6 +103,13 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
           const m = payload.new as unknown as Msg;
           const dec = await decryptMsg(m, other.public_key!);
           setMessages((prev) => prev.find((x) => x.id === m.id) ? prev : [...prev, dec]);
+        })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" },
+        (payload) => {
+          const r = payload.new as { message_id: string; user_id: string };
+          if (r.user_id === other.id) {
+            setReadSet((prev) => { const n = new Set(prev); n.add(r.message_id); return n; });
+          }
         })
       .on("broadcast", { event: "typing" }, (p) => {
         if (p.payload?.userId && p.payload.userId !== me.id) {
@@ -113,7 +129,16 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
     broadcastChRef.current = ch;
 
     return () => { mounted = false; supabase.removeChannel(ch); };
-  }, [chatId, other?.public_key, me.id]);
+  }, [chatId, other?.public_key, other?.id, me.id]);
+
+  // Mark incoming messages as read
+  useEffect(() => {
+    const unread = messages.filter((m) => m.sender_id !== me.id);
+    if (!unread.length) return;
+    const rows = unread.map((m) => ({ message_id: m.id, user_id: me.id }));
+    supabase.from("message_reads").upsert(rows, { onConflict: "message_id,user_id", ignoreDuplicates: true }).then(() => {});
+  }, [messages, me.id]);
+
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -144,7 +169,7 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
     }
   };
 
-  const sendFile = async (file: File, kind: "image" | "audio" | "file") => {
+  const sendFile = async (file: File, kind: "image" | "video" | "audio" | "file") => {
     if (!other?.public_key) return;
     setUploading(true);
     try {
@@ -200,8 +225,10 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
   if (!other) return <div className="flex-1 grid place-items-center text-muted-foreground">Loading…</div>;
   const noKey = !other.public_key;
 
+  const theme = me.theme || "default";
+
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-gradient-to-b from-background to-secondary/20">
+    <div data-chat-theme={theme} className="flex-1 flex flex-col min-w-0 chat-surface">
       <header className="px-3 py-3 border-b border-border bg-card/70 backdrop-blur flex items-center gap-3">
         <Button size="icon" variant="ghost" className="md:hidden" onClick={onBack}><ArrowLeft className="w-5 h-5" /></Button>
         <Avatar className="w-10 h-10 ring-2 ring-primary/30">
@@ -230,17 +257,24 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
           const mine = m.sender_id === me.id;
           const prev = messages[i - 1];
           const grouped = prev && prev.sender_id === m.sender_id;
+          const seen = mine && readSet.has(m.id);
           return (
             <div key={m.id} className={`msg-enter flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[78%] px-3 py-2 rounded-2xl text-[15px] leading-snug shadow-sm
-                ${mine ? "bg-bubble-out text-bubble-out-foreground rounded-br-md" : "bg-bubble-in text-bubble-in-foreground rounded-bl-md border border-border/60"}
+              <div
+                style={{
+                  background: mine ? "var(--bubble-out)" : "var(--bubble-in)",
+                  color: mine ? "var(--bubble-out-foreground)" : "var(--bubble-in-foreground)",
+                }}
+                className={`max-w-[78%] px-3 py-2 rounded-2xl text-[15px] leading-snug shadow-sm
+                ${mine ? "rounded-br-md" : "rounded-bl-md border border-border/60"}
                 ${grouped ? "mt-0.5" : "mt-2"}
                 ${m.failed ? "italic opacity-70" : ""}`}>
                 {m.attachment ? (
                   <AttachmentBubble msg={m} attachment={m.attachment} mine={mine} me={me} senderKey={mine ? undefined : other.public_key!} />
                 ) : (m.text ?? "…")}
-                <div className={`text-[10px] mt-0.5 opacity-60 ${mine ? "text-right" : ""}`}>
-                  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                <div className={`text-[10px] mt-0.5 opacity-70 flex items-center gap-1 ${mine ? "justify-end" : ""}`}>
+                  <span>{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  {mine && (seen ? <CheckCheck className="w-3.5 h-3.5 read-tick" /> : <Check className="w-3.5 h-3.5 opacity-70" />)}
                 </div>
               </div>
             </div>
@@ -256,11 +290,16 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
       <form onSubmit={(e) => { e.preventDefault(); send(); }} className="p-3 border-t border-border bg-card/70 backdrop-blur flex items-center gap-2">
         <input ref={imageInputRef} type="file" accept="image/*" className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f, "image"); e.target.value = ""; }} />
+        <input ref={videoInputRef} type="file" accept="video/*" className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f, "video"); e.target.value = ""; }} />
         <input ref={fileInputRef} type="file" className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) sendFile(f, "file"); e.target.value = ""; }} />
 
         <Button type="button" size="icon" variant="ghost" disabled={noKey || uploading} onClick={() => imageInputRef.current?.click()} title="Send image">
           <ImageIcon className="w-5 h-5" />
+        </Button>
+        <Button type="button" size="icon" variant="ghost" disabled={noKey || uploading} onClick={() => videoInputRef.current?.click()} title="Send video">
+          <Film className="w-5 h-5" />
         </Button>
         <Button type="button" size="icon" variant="ghost" disabled={noKey || uploading} onClick={() => fileInputRef.current?.click()} title="Send file">
           <Paperclip className="w-5 h-5" />
@@ -280,7 +319,7 @@ export function ChatView({ chatId, me, onBack }: { chatId: string; me: Profile; 
             onChange={(e) => handleType(e.target.value)}
             placeholder={noKey ? "Waiting for contact's key…" : "Type a message"}
             disabled={noKey}
-            className="rounded-full"
+            className="rounded-full bg-card/80"
           />
         )}
 
@@ -334,17 +373,37 @@ function AttachmentBubble({
   };
 
   useEffect(() => {
-    if (attachment.kind === "image" || attachment.kind === "audio") { void load(); }
+    if (attachment.kind === "image" || attachment.kind === "audio" || attachment.kind === "video") { void load(); }
   }, [msg.id]);
+
+  const downloadFile = async () => {
+    const u = url ?? (await load());
+    if (!u) return;
+    const a = document.createElement("a"); a.href = u; a.download = attachment.name; a.click();
+  };
 
   if (err) return <div className="text-xs italic opacity-70">⚠ {err}</div>;
 
   if (attachment.kind === "image") {
     return url ? (
-      <a href={url} target="_blank" rel="noreferrer" className="block">
+      <div className="relative group">
         <img src={url} alt={attachment.name} className="rounded-lg max-w-full max-h-72 object-cover" />
-      </a>
+        <Button size="icon" variant="secondary" className="absolute top-1 right-1 w-7 h-7 opacity-80" onClick={downloadFile} title="Download">
+          <Download className="w-3.5 h-3.5" />
+        </Button>
+      </div>
     ) : <div className="text-xs opacity-70">Decrypting image…</div>;
+  }
+
+  if (attachment.kind === "video") {
+    return url ? (
+      <div className="relative group">
+        <video src={url} controls className="rounded-lg max-w-full max-h-72" />
+        <Button size="icon" variant="secondary" className="absolute top-1 right-1 w-7 h-7 opacity-80" onClick={downloadFile} title="Download">
+          <Download className="w-3.5 h-3.5" />
+        </Button>
+      </div>
+    ) : <div className="text-xs opacity-70">Decrypting video…</div>;
   }
 
   if (attachment.kind === "audio") {

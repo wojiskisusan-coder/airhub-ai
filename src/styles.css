@@ -158,3 +158,49 @@
   .recording-dot { width: 10px; height: 10px; border-radius: 9999px; background: var(--color-destructive); animation: recPulse 1s ease-in-out infinite; }
   @keyframes recPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.85); } }
 }
+
+/* === CHAT THEMES === */
+/* Each theme overrides bubble + chat background variables. Apply by setting
+   data-chat-theme="<name>" on the chat container. */
+[data-chat-theme="default"] {
+  --chat-bg: linear-gradient(to bottom, var(--color-background), color-mix(in oklab, var(--color-secondary) 40%, transparent));
+}
+[data-chat-theme="emerald"] {
+  --bubble-out: oklch(0.62 0.18 165);
+  --bubble-out-foreground: oklch(0.99 0 0);
+  --bubble-in: oklch(0.98 0.01 165);
+  --bubble-in-foreground: oklch(0.2 0.04 165);
+  --chat-bg: linear-gradient(135deg, oklch(0.96 0.04 165), oklch(0.93 0.05 180));
+}
+[data-chat-theme="ocean"] {
+  --bubble-out: oklch(0.55 0.18 240);
+  --bubble-out-foreground: oklch(0.99 0 0);
+  --bubble-in: oklch(0.97 0.02 240);
+  --bubble-in-foreground: oklch(0.18 0.04 240);
+  --chat-bg: linear-gradient(135deg, oklch(0.94 0.04 230), oklch(0.9 0.06 250));
+}
+[data-chat-theme="sunset"] {
+  --bubble-out: oklch(0.65 0.2 30);
+  --bubble-out-foreground: oklch(0.99 0 0);
+  --bubble-in: oklch(0.98 0.02 60);
+  --bubble-in-foreground: oklch(0.22 0.04 30);
+  --chat-bg: linear-gradient(135deg, oklch(0.95 0.06 60), oklch(0.9 0.08 20));
+}
+[data-chat-theme="midnight"] {
+  --bubble-out: oklch(0.45 0.16 280);
+  --bubble-out-foreground: oklch(0.99 0 0);
+  --bubble-in: oklch(0.22 0.03 270);
+  --bubble-in-foreground: oklch(0.96 0.005 240);
+  --chat-bg: linear-gradient(135deg, oklch(0.16 0.03 270), oklch(0.22 0.05 290));
+  color: oklch(0.96 0.005 240);
+}
+[data-chat-theme="rose"] {
+  --bubble-out: oklch(0.62 0.2 0);
+  --bubble-out-foreground: oklch(0.99 0 0);
+  --bubble-in: oklch(0.98 0.02 0);
+  --bubble-in-foreground: oklch(0.22 0.04 0);
+  --chat-bg: linear-gradient(135deg, oklch(0.96 0.04 0), oklch(0.92 0.06 350));
+}
+.chat-surface { background: var(--chat-bg, transparent); }
+.read-tick { color: oklch(0.55 0.2 230); }
+
