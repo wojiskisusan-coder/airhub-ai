@@ -204,3 +204,17 @@
 .chat-surface { background: var(--chat-bg, transparent); }
 .read-tick { color: oklch(0.55 0.2 230); }
 
+.google-signin-button {
+  height: 40px;
+  gap: 10px;
+  padding-inline: 12px;
+  background-color: #131314;
+  border-color: #8e918f;
+  color: #e3e3e3;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.google-signin-button:hover:not(:disabled) { filter: brightness(1.12); }
+.google-signin-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
